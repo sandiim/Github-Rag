@@ -30,6 +30,12 @@ class CitationResponse(BaseModel):
     url: str
 
 
+class SourceResponse(BaseModel):
+    path: str
+    commit_sha: str
+    content: str
+
+
 class MessageResponse(BaseModel):
     role: str
     content: str

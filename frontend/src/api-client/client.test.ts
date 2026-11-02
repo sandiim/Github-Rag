@@ -5,6 +5,20 @@ import { ApiClient } from "./client";
 afterEach(() => vi.unstubAllGlobals());
 
 describe("ApiClient", () => {
+  it("encodes the indexed source path and commit when requesting a preview", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      path: "src/my file.py", commit_sha: "abc123", content: "line one"
+    }))));
+
+    const source = await new ApiClient().source("repo-1", "abc123", "src/my file.py");
+
+    expect(source).toEqual({ path: "src/my file.py", commitSha: "abc123", content: "line one" });
+    expect(fetch).toHaveBeenCalledWith(
+      "/repositories/repo-1/source?commit_sha=abc123&path=src%2Fmy+file.py",
+      expect.anything()
+    );
+  });
+
   it("shows URL validation details instead of an object string", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(
       JSON.stringify({ detail: [{ loc: ["body", "url"], msg: "Input should be a valid URL" }] }),

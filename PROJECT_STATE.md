@@ -5,6 +5,14 @@
 The frontend redesign is underway, transitioning the application to a professional "Dark Developer Tool" aesthetic. The redesign focuses on establishing a focused developer workspace with a clear hierarchy, improved readability, and responsive behavior.
 
 ### Completed UI/UX Improvements:
+- **Compact Citation Chips:** Inline citations and fallback source lists now share the compact `[n] filename Lx-y` treatment, with a blue index, monospace filename, muted line range, full-path tooltip/accessibility text, and the existing source-preview or external-link behavior.
+- **Clickable Product Brand:** The sidebar icon and “Repository Rag” label now form one accessible home button. It returns to the existing welcome screen, closes mobile navigation and citation state, and safely stops active streaming without discarding repository or persisted conversation data.
+- **Welcome Layout Corrections:** Removed the redundant focused-input outline so the repository search uses one wrapper-owned accent border. Added short-viewport spacing and single-scroll-surface rules so standard desktop welcome screens fit the application frame while smaller laptop and mobile layouts scroll naturally without a nested repository-list scrollbar.
+- **Welcome Workspace:** Replaced the old repository-empty placeholder with a centered, responsive developer workspace. It reuses the existing repository data, selection flow, and Add Repository modal; includes local search with status-aware options; handles loading, error, empty, and populated states; and presents three honest informational capability cards without inventing recent-history behavior.
+- **Premium Repository Navigation:** Reworked the sidebar into a compact developer-tool layout with Lucide icons, a primary modal-based Add Repository flow, local search, selected-row accent treatment, status indicators, and an accessible rebuild-only context menu. No Recent Chats section was added because the application exposes one persistent conversation per repository and no conversation-list capability.
+- **Sidebar Toggle:** Added an accessible icon button in the repository header that fully collapses the desktop sidebar and places the open button at the main area's top-left. The 230 ms grid transition expands the chat, while the previous resize width and conversation state remain intact; mobile retains its overlay behavior.
+- **Responsive Repository Sidebar:** Its scrollable content now shrinks with the resize handle, clips long repository names and status labels cleanly, and keeps the add form within the sidebar. Repository names have native tooltips, while narrow viewports use the existing overlay layout.
+- **Adjustable Sidebars:** Added draggable, keyboard-accessible width handles to the repository sidebar and citation source preview on desktop. Widths are bounded against the viewport so the chat remains usable; narrow screens retain overlay navigation.
 - **Core Palette & Layout:** Implemented a restrained dark theme using CSS custom properties for surfaces, accents, and status colors.
 - **Workspace Hierarchy:** 
     - Established a structured sidebar with product headers, section titles, and a dedicated index status area.
@@ -36,6 +44,15 @@ The frontend redesign is underway, transitioning the application to a profession
 
 ## Completed
 
+- Unified citation presentation across structured inline answers and older fallback source lists. Citation chips display the basename for compactness while retaining the full indexed path in their tooltip and accessible name; clicking continues to use the existing in-app source preview for inline citations and commit-pinned GitHub link for fallback citations.
+- Made the sidebar product brand an accessible welcome-navigation control and standardized its visible name to “Repository Rag”. Navigation reuses the existing selected-repository state and does not add a router or duplicate application state.
+- Corrected the welcome-screen search focus treatment and vertical sizing without changing its structure or behavior. The input now delegates focus indication entirely to its `:focus-within` wrapper; compact height-aware spacing keeps populated desktop states in-frame, while short and narrow layouts use the welcome area as their sole natural scroll surface.
+- Redesigned the main no-repository workspace with the "Understand any codebase." hero, a searchable repository quick selector, status indicators, the existing modal-based GitHub connection flow, and responsive architecture/code/citation feature cards. Repository state and selection remain owned by `App`; no recent-repository feature was fabricated because no access-history source exists.
+- Investigated an "Open on GitHub" 404 for an existing `sandiim/Score_Prediction` citation: unauthenticated requests returned 404, but the user confirmed the same link opens when signed into GitHub. Fixed a separate URL-construction defect by percent-encoding reserved characters in newly generated citation file paths.
+- Added an indexed-source API lookup by repository, commit SHA, and path so the citation side preview works for private repositories and older saved citations after a rebuild. The preview now uses the typed client, caches fetched file content in memory, highlights and scrolls to the cited lines, and preserves the commit-pinned "Open on GitHub" link. Scoped the mobile sidebar CSS so it no longer hides the source viewer.
+- Fixed the frontend dependency manifest: pinned every frontend package to a real version, moved `react-markdown`, `react-syntax-highlighter`, and `remark-gfm` from a stray root `package.json` into `frontend/package.json`, added `@types/react-syntax-highlighter`, and deleted the root manifest, lockfile, and `node_modules`. A fresh clone can now `npm install` and build inside `frontend/` alone.
+- Repaired the frontend after the redesign commit shipped without a passing build: fixed the `ChatPanel` missing `Citation` import and stale `conversationLoading` prop pass, fixed the `App` `onRebuild` return type, added an `aria-label` to the icon-only Send button (accessibility regression), and updated stale component tests to the redesigned numbered-citation rendering, including a new test that inline citation clicks open the source viewer.
+- Removed the committed junk files `App.tsx`` and `MessageList.tsx`` (backtick-named duplicates), removed the `*.md` gitignore rule that silently ignored new documentation, and added an MIT `LICENSE`.
 - Added a streaming chat endpoint and a generator-owned database session; the original JSON chat endpoint remains available.
 - Added incremental structured-answer parsing, readable text deltas, paragraph citation checkpoints, and final-only persistence with rollback on failure or interruption.
 - Added a streaming frontend reader, optimistic answer display, wait animation with reduced-motion support, abort-on-repository-switch, and retryable error handling that keeps the question in the composer.
@@ -84,7 +101,11 @@ The frontend redesign is underway, transitioning the application to a profession
 
 ## Next
 
-- Upgrade the "Empty State" from a simple text block to a structured "Quick Start" grid with guidance cards.
+- Inspect sidebar dragging in a real browser at desktop and tablet widths; automated interaction tests and the build pass, but visual sizing has not yet been checked in a browser.
+- Verify the indexed citation preview in a running browser against a real repository at desktop and narrow widths, including private-repository access in the app and GitHub account access for the external link.
+- Split the ~1 MB frontend bundle: `react-syntax-highlighter` bundles every language; lazy-load it or switch to the light build with registered languages.
+- Add a CI workflow (GitHub Actions) running backend pytest/ruff and frontend test/build, with a status badge in the README.
+- Rewrite the README for a portfolio audience: demo GIF of streaming cited answers, architecture diagram, and engineering highlights linking to the decision docs.
 - Enhance navigation depth with an active-state accent bar for selected repositories and a "Clear Chat" action in the workspace header.
 - Implement hover-previews (tooltips) for citations to allow source verification without leaving the chat.
 - Verify the final redesign at desktop and narrow viewport sizes, including keyboard focus and reduced-motion behavior; run frontend tests and build and report actual results.
@@ -96,6 +117,7 @@ The frontend redesign is underway, transitioning the application to a profession
 
 ## Known Risks
 
+- External GitHub citation links depend on the browser's GitHub account access, separate from the server-side token used to index repositories. An unauthenticated request may return 404 even while the indexed in-app preview works; the reported `sandiim/Score_Prediction` link works after signing in.
 - Structured JSON starts with non-visible syntax tokens, so streaming improves perceived latency but does not make Ollama generate faster; a malformed or uncited provisional paragraph may be removed at its checkpoint.
 - Full-text ranking currently computes across the active repository's chunks and paths without a dedicated combined search index; profile larger repositories before increasing candidate counts.
 - Private-repository access depends on the permissions of the configured GitHub token.
@@ -111,7 +133,70 @@ The frontend redesign is underway, transitioning the application to a profession
 
 ## Verified Commands
 
-Current streamed-chat milestone:
+Compact-citation milestone (2026-11-02):
+- `cd frontend; npm test -- --run` — 42 passed across 9 files, including compact labels for inline and fallback citations and existing source-preview clicks.
+- `cd frontend; npm run build` — passed with the existing large-chunk warning.
+- Headless Edge visual check confirmed the compact `[1] stat.Rmd L1-80` treatment against the supplied reference; the temporary fixture was removed.
+- `git diff --check` — passed.
+
+Clickable-brand milestone (2026-11-02):
+- `cd frontend; npm test -- --run` — 42 passed across 9 files, including repository-to-welcome navigation through the “Repository Rag” brand.
+- `cd frontend; npm run build` — passed with the existing large-chunk warning.
+- `git diff --check` — passed.
+
+Welcome-layout correction milestone (2026-11-02):
+- Headless Edge populated-state probes at 1920×1080, 1440×900, 1366×768, and 1280×720 showed no document-level horizontal/vertical overflow and no welcome-area overflow. At 1366×768, the focused input had no border or outline while its wrapper resolved to the accent border color.
+- Headless Edge probes at 1024×600 and the narrow mobile breakpoint showed natural welcome-area scrolling, no document overflow, and no nested repository-list scrollbar on genuinely short/narrow displays.
+- `cd frontend; npm test -- --run` — 41 passed across 9 files.
+- `cd frontend; npm run build` — passed with the existing large-chunk warning.
+- `git diff --check` — passed.
+
+Welcome-workspace milestone (2026-11-02):
+- `cd frontend; npm test -- --run` — 41 passed across 9 files, including populated search/selection, Add Repository modal reuse, loading, error, and empty welcome states.
+- `cd frontend; npm run build` — passed with the existing large-chunk warning.
+- `git diff --check` — passed.
+
+Premium repository-sidebar milestone (2026-11-02):
+- `cd frontend; npm test -- --run` — 36 passed across 9 files, including modal add success/failure, Escape and focus restoration, local search, menu keyboard focus, rebuild success/failure behavior, repository selection, resize, collapse, mobile overlay, and overflow-list containment.
+- `cd frontend; npm run build` — passed with the existing large-chunk warning.
+- `cd frontend; npm audit --omit=dev --audit-level=high` — found 0 production dependency vulnerabilities.
+- Headless Edge checks with representative long names and 30 repositories: 220, 320, and 480 px sidebar widths had no horizontal overflow; smaller widths truncated names, the list scrolled vertically, and the 280 px mobile overlay stayed within the narrow viewport. The modal and expanded sidebar were visually inspected. Temporary fixtures were removed.
+- `git diff --check` — passed.
+
+Sidebar-toggle milestone (2026-11-02):
+- `cd frontend; npm test -- --run` — 29 passed across 9 files, including resize-then-collapse restoration, selected conversation retention, desktop repository switching, mobile overlay closure, and keyboard focus transfer.
+- `cd frontend; npm run build` — passed with the existing large-chunk warning.
+- Headless Edge layout check with the production stylesheet: a 380 px sidebar collapsed to 0 and reopened at 380 px; the main area expanded and contracted accordingly, without document-level horizontal scrolling. The temporary test fixture was removed.
+- `git diff --check` — passed.
+
+Responsive repository-sidebar milestone (2026-11-02):
+- `cd frontend; npm test -- --run` — 26 passed across 9 files, including long repository names, status accessibility, overflow-list containment, and existing resize checks.
+- `cd frontend; npm run build` — passed with the existing large-chunk warning.
+- Headless Edge layout check with the production stylesheet and representative sidebar markup: 220, 320, and 480 px widths kept names, statuses, and form controls inside the sidebar, with no horizontal overflow; a 30-item list scrolled vertically inside the sidebar, while a 3-item list needed no scrollbar. The narrow viewport overlay also stayed within the viewport. The temporary test fixture was removed.
+- `git diff --check` — passed after whitespace cleanup.
+
+Resizable sidebars milestone (2026-11-02):
+- `cd frontend; npm test -- --run` — 24 passed across 9 files, including keyboard, pointer, and viewport-width resizing checks.
+- `cd frontend; npm run build` — passed with the existing ~1 MB bundle warning.
+- `git diff --check` — passed.
+
+GitHub citation link investigation (2026-11-02):
+- `cd backend; python -m pytest -q` — 87 passed, one upstream Starlette warning after path-encoding regression test.
+- `git diff --check` — passed.
+- Direct unauthenticated GitHub requests returned HTTP 404 for both `sandiim/Score_Prediction` and the reported commit-pinned file; the user subsequently confirmed the same link works in a signed-in browser. The anonymous result did not establish that the repository was deleted or inaccessible to the user.
+
+Indexed citation preview milestone (2026-11-02):
+- `cd backend; python -m pytest -q` — 86 passed, one upstream Starlette warning.
+- `cd frontend; npm test -- --run` — 21 passed across 9 files.
+- `cd frontend; npm run build` — passed with the existing ~1 MB bundle warning.
+- `git diff --check` — passed. `python -m ruff check app tests` could not run: Ruff is not installed in the active Python environment.
+
+Repo-hygiene and build-repair milestone (2026-10-28):
+- `cd frontend; npm install; npm test -- --run` — 17 passed across 8 files, on a fresh install with no root `node_modules`.
+- `cd frontend; npm run build` — TypeScript and Vite build passed.
+- `cd backend; python -m pytest -q` — 84 passed, one upstream Starlette warning.
+
+Previous streamed-chat milestone:
 - `cd backend; python -m pytest -q` — 84 passed, one upstream Starlette warning.
 - `cd frontend; npm test -- --run` — 16 passed across 8 files.
 - `cd frontend; npm run build` — TypeScript and Vite build passed.

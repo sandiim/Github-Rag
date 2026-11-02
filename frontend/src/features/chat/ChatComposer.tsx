@@ -47,8 +47,9 @@ export function ChatComposer({ disabled, onSend }: {
             rows={1}
             placeholder="Ask about this repository..."
           />
-          <button 
-            className="send-button" 
+          <button
+            className="send-button"
+            aria-label="Send"
             disabled={disabled || !question.trim()}
             type="submit"
           >

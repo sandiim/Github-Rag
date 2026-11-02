@@ -1,4 +1,4 @@
-import type { Citation, Conversation, Repository } from "../types/api";
+import type { Citation, Conversation, Repository, SourceFile } from "../types/api";
 
 type ApiCitation = { path: string; start_line: number; end_line: number; url: string };
 type ApiMessage = { role: "user" | "assistant"; content: string; citations: ApiCitation[] };
@@ -68,6 +68,14 @@ export class ApiClient {
   async conversation(repositoryId: string): Promise<Conversation> {
     const response = await this.request<{ title: string; messages: ApiMessage[] }>(`/repositories/${repositoryId}/conversation`);
     return { title: response.title, messages: response.messages.map(message => ({ ...message, citations: message.citations.map(toCitation) })) };
+  }
+
+  async source(repositoryId: string, commitSha: string, path: string): Promise<SourceFile> {
+    const query = new URLSearchParams({ commit_sha: commitSha, path });
+    const response = await this.request<{ path: string; commit_sha: string; content: string }>(
+      `/repositories/${encodeURIComponent(repositoryId)}/source?${query}`
+    );
+    return { path: response.path, commitSha: response.commit_sha, content: response.content };
   }
 
   async ask(repositoryId: string, question: string): Promise<{ text: string; citations: Citation[] }> {

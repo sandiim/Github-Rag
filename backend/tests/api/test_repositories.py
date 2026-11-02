@@ -71,3 +71,26 @@ def test_create_repository_reports_github_rate_limit_without_server_error() -> N
 
     assert response.status_code == 429
     assert "GitHub API rate limit" in response.json()["detail"]
+
+
+def test_source_route_returns_indexed_content_and_maps_missing_source_to_404() -> None:
+    class SourceService:
+        def source(self, repository_id: str, commit_sha: str, path: str):
+            assert (repository_id, commit_sha, path) == ("repo-1", "abc123", "src/my file.py")
+            if not hasattr(self, "called"):
+                self.called = True
+                from app.services.repositories import SourceSummary
+                return SourceSummary(path=path, commit_sha=commit_sha, content="first\nsecond")
+            raise LookupError("Source file was not found")
+
+    service = SourceService()
+    app = create_app()
+    app.dependency_overrides[get_repository_service] = lambda: service
+    client = TestClient(app)
+
+    response = client.get("/repositories/repo-1/source", params={"commit_sha": "abc123", "path": "src/my file.py"})
+    missing = client.get("/repositories/repo-1/source", params={"commit_sha": "abc123", "path": "src/my file.py"})
+
+    assert response.status_code == 200
+    assert response.json() == {"path": "src/my file.py", "commit_sha": "abc123", "content": "first\nsecond"}
+    assert missing.status_code == 404

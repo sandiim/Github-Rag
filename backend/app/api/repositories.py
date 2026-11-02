@@ -9,7 +9,7 @@ from app.api.dependencies import get_chat_service, get_chat_stream_service, get_
 from app.github.client import GitHubRateLimitError, InvalidRepositoryUrl
 from app.api.schemas import (
     ChatRequest, ChatResponse, CitationResponse, ConversationResponse, CreateRepositoryRequest,
-    MessageResponse, IngestionResponse, RepositoryResponse,
+    MessageResponse, IngestionResponse, RepositoryResponse, SourceResponse,
 )
 from app.services.chat import ChatService
 from app.services.chat_stream import StreamingChatService
@@ -81,6 +81,18 @@ def get_conversation(repository_id: str, service: RepositoryService = Depends(ge
             for message in conversation.messages
         ],
     )
+
+
+@router.get("/{repository_id}/source", response_model=SourceResponse)
+def get_source(
+    repository_id: str, path: str, commit_sha: str,
+    service: RepositoryService = Depends(get_repository_service),
+) -> SourceResponse:
+    try:
+        source = service.source(repository_id, commit_sha, path)
+    except LookupError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+    return SourceResponse(**source.__dict__)
 
 
 @router.post("/{repository_id}/chat", response_model=ChatResponse)

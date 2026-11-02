@@ -1,54 +1,68 @@
-import { useState, useEffect } from "react";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { ApiClient } from "../../api-client/client";
+import { ResizeHandle } from "../layout/ResizeHandle";
 import type { Citation } from "../../types/api";
 
-export function SourceViewer({ citation, onClose }: { citation: Citation | null; onClose: () => void }) {
-  const [code, setCode] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+const api = new ApiClient();
+const fileCache = new Map<string, string>();
+
+export function SourceViewer({ repositoryId, citation, onClose, width, onResize, maxWidth }: {
+  repositoryId: string;
+  citation: Citation;
+  onClose: () => void;
+  width: number;
+  onResize: (width: number) => void;
+  maxWidth: () => number;
+}) {
+  const [code, setCode] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const firstCitedLine = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
-    if (!citation) return;
+    let cancelled = false;
+    setCode(null);
+    setError("");
 
-    const fetchSource = async () => {
-      setLoading(true);
-      setError(null);
+    const load = async () => {
       try {
-        // Try to convert blob URL to raw URL
-        // https://github.com/user/repo/blob/sha/path -> https://raw.githubusercontent.com/user/repo/sha/path
         const url = new URL(citation.url);
-        const pathSegments = url.pathname.split("/");
-        
-        let rawUrl = citation.url;
-        if (pathSegments[1] === "blob") {
-          // Convert github.com/owner/repo/blob/sha/path... to raw.githubusercontent.com/owner/repo/sha/path...
-          const owner = pathSegments[1] === "blob" ? pathSegments[2] : pathSegments[1];
-          const repo = pathSegments[1] === "blob" ? pathSegments[3] : pathSegments[2];
-          const sha = pathSegments[1] === "blob" ? pathSegments[4] : pathSegments[3];
-          const filePath = pathSegments.slice(pathSegments[1] === "blob" ? 5 : 4).join("/");
-          
-          rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${sha}/${filePath}`;
+        const segments = url.pathname.split("/");
+        const commitSha = url.protocol === "https:" && url.hostname === "github.com" && segments[3] === "blob"
+          ? segments[4] : null;
+        if (!commitSha) throw new Error("Citation has no indexed commit");
+        const key = `${repositoryId}:${commitSha}:${citation.path}`;
+        let content = fileCache.get(key);
+        if (content === undefined) {
+          content = (await api.source(repositoryId, commitSha, citation.path)).content;
+          fileCache.set(key, content);
         }
-
-        const response = await fetch(rawUrl);
-        if (!response.ok) throw new Error(`Failed to fetch source (${response.status})`);
-        const text = await response.text();
-        setCode(text);
-      } catch (err: any) {
-        setError(err.message || "An unexpected error occurred");
-      } finally {
-        setLoading(false);
+        if (!cancelled) setCode(content);
+      } catch (failure) {
+        if (!cancelled) setError(failure instanceof Error ? failure.message : "Source preview unavailable");
       }
     };
+    void load();
+    return () => { cancelled = true; };
+  }, [repositoryId, citation]);
 
-    fetchSource();
-  }, [citation]);
+  useEffect(() => {
+    if (code !== null) firstCitedLine.current?.scrollIntoView?.({ block: "center" });
+  }, [code, citation]);
 
-  if (!citation) return null;
+  const lines = code?.replace(/\r\n/g, "\n").split("\n") ?? [];
 
   return (
-    <aside className="source-viewer">
+    <aside className="source-viewer" aria-label="Source preview"
+      style={{ "--source-width": `${width}px` } as CSSProperties}>
+      <ResizeHandle
+        label="Resize source preview"
+        value={width}
+        min={220}
+        max={maxWidth}
+        direction={-1}
+        onResize={onResize}
+        className="source-resize-handle"
+      />
       <div className="source-header">
         <div className="source-title">
           <span className="file-path" title={citation.path}>{citation.path}</span>
@@ -58,28 +72,29 @@ export function SourceViewer({ citation, onClose }: { citation: Citation | null;
           <a href={citation.url} target="_blank" rel="noreferrer" className="open-github-link">
             Open on GitHub ↗
           </a>
-          <button className="close-btn" onClick={onClose}>✕</button>
+          <button className="close-btn" onClick={onClose} aria-label="Close source preview">✕</button>
         </div>
       </div>
       <div className="source-content">
-        {loading && <div className="source-status">Loading source...</div>}
+        {code === null && !error && <div className="source-status" role="status">Loading source...</div>}
         {error && (
-          <div className="source-error">
+          <div className="source-error" role="alert">
             <p>{error}</p>
-            <a href={citation.url} target="_blank" rel="noreferrer" className="retry-link">
+            <a href={citation.url} target="_blank" rel="noreferrer">
               View on GitHub instead
             </a>
           </div>
         )}
-        {!loading && !error && (
-          <SyntaxHighlighter 
-            style={oneDark} 
-            language="typescript" 
-            PreTag="div" 
-            customStyle={{ margin: 0, padding: 0, fontSize: "0.85rem" }}
-          >
-            {code}
-          </SyntaxHighlighter>
+        {code !== null && !error && (
+          <pre className="source-code"><code>{lines.map((line, index) => {
+            const number = index + 1;
+            const cited = number >= citation.startLine && number <= citation.endLine;
+            return <span
+              className={`source-line${cited ? " is-cited" : ""}`}
+              key={number}
+              ref={number === citation.startLine ? firstCitedLine : undefined}
+            ><span className="source-line-number" aria-hidden="true">{number}</span>{line}</span>;
+          })}</code></pre>
         )}
       </div>
     </aside>

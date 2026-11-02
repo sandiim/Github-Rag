@@ -5,7 +5,7 @@ import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
 import type { Citation, Message } from "../../types/api";
-import { CitationList } from "./CitationList";
+import { CitationLabel, CitationList, citationAccessibleName } from "./CitationList";
 
 export type StreamingState = { stage: "retrieving" | "generating"; waiting: boolean };
 
@@ -69,12 +69,13 @@ export function MessageList({
         remarkPlugins={[remarkGfm]}
         components={{
           p: ({ children }) => <p>{children}</p>,
-          a: ({ href, children }) => (
-            <a 
+          a: ({ href, children }) => {
+            const citationIndex = message.citations.findIndex(citation => citation.url === href);
+            const citation = citationIndex >= 0 ? message.citations[citationIndex] : null;
+            return <a
               href={href} 
               onClick={(e) => {
                 e.preventDefault();
-                const citation = message.citations.find(c => c.url === href);
                 if (citation) {
                   onCitationClick(citation);
                 } else {
@@ -83,11 +84,13 @@ export function MessageList({
               }}
               target="_blank" 
               rel="noreferrer" 
-              className="citation-link"
+              className={citation ? "citation-item citation-inline" : "citation-link"}
+              aria-label={citation ? citationAccessibleName(citation, citationIndex) : undefined}
+              title={citation?.path}
             >
-              {children}
-            </a>
-          ),
+              {citation ? <CitationLabel citation={citation} index={citationIndex} /> : children}
+            </a>;
+          },
           code({ node, inline, className, children, ...props }: any) {
             const match = className?.replace("language-", "");
             const content = String(children).replace(/\\n$/, "");

@@ -11,7 +11,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.github.client import parse_repository_url
-from app.persistence.models import Citation, Conversation, IngestionJob, Message, Repository
+from app.persistence.models import Citation, Conversation, IngestionJob, Message, Repository, SourceFile
 
 
 @dataclass(frozen=True)
@@ -38,6 +38,13 @@ class CitationSummary:
     start_line: int
     end_line: int
     url: str
+
+
+@dataclass(frozen=True)
+class SourceSummary:
+    path: str
+    commit_sha: str
+    content: str
 
 
 @dataclass(frozen=True)
@@ -90,6 +97,19 @@ class RepositoryService:
 
     def get(self, repository_id: str) -> RepositorySummary:
         return self._summary(self._repository(repository_id))
+
+    def source(self, repository_id: str, commit_sha: str, path: str) -> SourceSummary:
+        repository = self._repository(repository_id)
+        source = self._session.scalar(
+            select(SourceFile).where(
+                SourceFile.repository_id == repository.id,
+                SourceFile.commit_sha == commit_sha,
+                SourceFile.path == path,
+            ).limit(1)
+        )
+        if source is None:
+            raise LookupError("Source file was not found")
+        return SourceSummary(path=source.path, commit_sha=source.commit_sha, content=source.content)
 
     def rebuild(self, repository_id: str) -> RepositorySummary:
         repository = self._session.scalar(

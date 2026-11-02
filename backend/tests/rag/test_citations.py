@@ -8,6 +8,12 @@ def test_citation_url_is_pinned_to_indexed_commit_and_lines() -> None:
     assert url == "https://github.com/acme/widgets/blob/abc123/src/app.py#L10-L14"
 
 
+def test_citation_url_encodes_reserved_characters_in_file_paths() -> None:
+    url = build_github_url("acme/widgets", "abc123", "notes/a #1?.Rmd", 2, 4)
+
+    assert url == "https://github.com/acme/widgets/blob/abc123/notes/a%20%231%3F.Rmd#L2-L4"
+
+
 def test_marker_resolution_uses_only_valid_referenced_chunks_in_first_use_order() -> None:
     chunks = [
         RetrievedChunk("src/app.py", "app = FastAPI()", 10, 14, "abc123", 0.9),

@@ -1,5 +1,5 @@
-import { useState, useRef } from "react";
-import type { Message, Repository } from "../../types/api";
+import { useState } from "react";
+import type { Citation, Message, Repository } from "../../types/api";
 import { ChatComposer } from "./ChatComposer";
 import { MessageList, type StreamingState } from "./MessageList";
 
@@ -76,10 +76,9 @@ export function ChatPanel({ repository, messages, streaming, conversationLoading
       </header>
 
       <div className="chat-body">
-        <MessageList 
-          messages={messages} 
-          streaming={streaming} 
-          conversationLoading={conversationLoading} 
+        <MessageList
+          messages={messages}
+          streaming={streaming}
           onScrollToBottom={setShowJumpToBottom}
           onCitationClick={onCitationClick}
         />

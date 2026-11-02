@@ -1,5 +1,19 @@
 import type { Citation } from "../../types/api";
 
+export function citationAccessibleName(citation: Citation, index: number) {
+  return `Citation ${index + 1}: ${citation.path}, lines ${citation.startLine} to ${citation.endLine}`;
+}
+
+export function CitationLabel({ citation, index }: { citation: Citation; index: number }) {
+  const fileName = citation.path.split(/[\\/]/).pop() || citation.path;
+
+  return <>
+    <span className="citation-index">[{index + 1}]</span>
+    <span className="citation-path">{fileName}</span>
+    <span className="citation-range">L{citation.startLine}-{citation.endLine}</span>
+  </>;
+}
+
 export function CitationList({ citations }: { citations: Citation[] }) { 
   if (!citations || citations.length === 0) return null;
   
@@ -12,10 +26,10 @@ export function CitationList({ citations }: { citations: Citation[] }) {
             target="_blank" 
             rel="noreferrer" 
             className="citation-item"
+            aria-label={citationAccessibleName(citation, index)}
+            title={citation.path}
           >
-            <span className="citation-index">[{index + 1}]</span>
-            <span className="citation-path">{citation.path}</span>
-            <span className="citation-range">L{citation.startLine}-{citation.endLine}</span>
+            <CitationLabel citation={citation} index={index} />
           </a>
         </li>
       ))}

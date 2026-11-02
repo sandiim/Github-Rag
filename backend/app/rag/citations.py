@@ -1,6 +1,7 @@
 """Commit-pinned GitHub citation helpers."""
 
 import re
+from urllib.parse import quote
 
 from app.rag.retrieval import RetrievedChunk
 
@@ -17,7 +18,8 @@ def build_github_url(
 ) -> str:
     """Build a stable GitHub blob URL for an inclusive source range."""
 
-    return f"https://github.com/{full_name}/blob/{commit_sha}/{path}#L{start_line}-L{end_line}"
+    encoded_path = quote(path, safe="/")
+    return f"https://github.com/{full_name}/blob/{commit_sha}/{encoded_path}#L{start_line}-L{end_line}"
 
 
 def resolve_citation_markers(answer: str, context: list[RetrievedChunk]) -> tuple[str, list[int]]:
