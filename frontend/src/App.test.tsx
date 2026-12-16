@@ -108,7 +108,7 @@ describe("streaming chat", () => {
 
     await waitFor(() => expect(screen.getByText("The app")).toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
-    expect(await screen.findByRole("status")).toHaveTextContent("Waiting for more");
+    expect(await screen.findByText("Waiting for more")).toHaveAttribute("role", "status");
     continueStream?.();
     await waitFor(() => expect(screen.getByRole("link", {
       name: "Citation 1: src/app.py, lines 10 to 10"
@@ -420,5 +420,155 @@ describe("resizable sidebars", () => {
     fireEvent.pointerMove(window, { clientX: 620, pointerId: 3 });
     fireEvent.pointerUp(window, { pointerId: 3 });
     expect(handle).toHaveAttribute("aria-valuenow", "420");
+  });
+});
+
+
+describe("agent mode", () => {
+  afterEach(() => localStorage.removeItem("repository-rag-mode"));
+
+  it("streams execution, permits switching back and restores saved fallback details", async () => {
+    vi.spyOn(ApiClient.prototype, "repositories").mockResolvedValue([
+      { id: "repo-1", name: "widgets", status: "ready" },
+    ]);
+    const history = vi.spyOn(ApiClient.prototype, "conversation").mockResolvedValue({ title: "widgets", messages: [] });
+    vi.spyOn(ApiClient.prototype, "agentAvailability").mockResolvedValue({ available: true, reason: null });
+    const trace = {
+      event: "agent_tool_execution", request_id: "request-1", elapsed_ms: 1,
+      tool: "read_file", status: "running",
+    };
+    const report = {
+      request_id: "request-1", requested_mode: "agent" as const, actual_mode: "rag_fallback" as const,
+      repository_id: "repo-1", commit_sha: "abc", model: "local model", first_event_ms: 0,
+      precommit_ms: 5, tool_budget: 4, fallback_reason: "insufficient_agent_evidence",
+      citation_validation: "complete", citation_count: 0, events: [trace],
+    };
+    let finish: (() => void) | undefined;
+    const stream = vi.spyOn(ApiClient.prototype, "askStream").mockImplementation(
+      async (_id, _question, emit, _signal, mode) => {
+        expect(mode).toBe("agent");
+        emit({ type: "execution", event: trace });
+        await new Promise<void>(resolve => { finish = resolve; });
+        emit({ type: "complete", text: "Saved answer", citations: [], execution: report });
+      }
+    );
+    const first = render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "widgets · ready" }));
+    const header = screen.getByRole("heading", { name: "widgets" }).closest("header")!;
+    expect(within(header).getByRole("button", { name: "Traditional RAG" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(screen.getByRole("button", { name: "Agentic RAG" }));
+    await screen.findByText("Agent available");
+    expect(screen.queryByRole("button", { name: "Retry Connection" })).not.toBeInTheDocument();
+    await userEvent.type(screen.getByRole("textbox", { name: "Ask about this repository" }), "Explain widgets");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(stream).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Traditional RAG" })).toBeEnabled();
+    expect(await screen.findByText("Live execution timeline")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Stop generation" })).toBeVisible();
+    finish?.();
+    expect(await screen.findByText("Saved answer")).toBeVisible();
+    expect(screen.getByText("RAG fallback", { selector: ".execution-mode" })).toBeVisible();
+
+    first.unmount();
+    history.mockResolvedValue({ title: "widgets", messages: [
+      { role: "assistant", content: "Saved answer", citations: [], execution: report },
+      { role: "assistant", content: "Old answer", citations: [] },
+    ] });
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "widgets · ready" }));
+    expect(await screen.findByText("Old answer")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Agentic RAG" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getAllByText("Execution details")).toHaveLength(1);
+  });
+
+  it("blocks only Agentic submission when Qwen is missing and preserves the Traditional draft", async () => {
+    localStorage.setItem("repository-rag-mode", "agent");
+    vi.spyOn(ApiClient.prototype, "repositories").mockResolvedValue([
+      { id: "repo-1", name: "widgets", status: "ready" },
+    ]);
+    vi.spyOn(ApiClient.prototype, "conversation").mockResolvedValue({ title: "widgets", messages: [] });
+    vi.spyOn(ApiClient.prototype, "agentAvailability").mockResolvedValue({ available: true, reason: null });
+    vi.spyOn(ApiClient.prototype, "modelAvailability").mockResolvedValue({
+      traditional: { model: "github-rag-llama3.1:8k", available: true, reason: null },
+      agent: { model: "github-rag-qwen:8k", available: false, reason: "model_missing" },
+    });
+    const send = vi.spyOn(ApiClient.prototype, "askStream").mockImplementation(async (_, __, onEvent) => {
+      onEvent({ type: "complete", text: "Traditional answer", citations: [] });
+    });
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "widgets · ready" }));
+    const qwen = await screen.findByText("Qwen 27B");
+    expect(qwen.closest('[role="status"]')).toHaveTextContent("Model unavailable");
+    expect(screen.getByRole("button", { name: "Retry Model Check" })).toBeVisible();
+    const input = screen.getByRole("textbox");
+    await userEvent.type(input, "Keep this draft");
+    expect(screen.getByRole("button", { name: /send/i })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Traditional RAG" }));
+    const llama = await screen.findByText("Llama 3.1 8B");
+    expect(llama.closest('[role="status"]')).toHaveTextContent("Llama 3.1 8B · 8K context · Installed");
+    expect(input).toHaveValue("Keep this draft");
+    await userEvent.click(screen.getByRole("button", { name: /send/i }));
+    expect(send).toHaveBeenCalledWith("repo-1", "Keep this draft", expect.any(Function),
+      expect.any(AbortSignal), "traditional");
+  });
+
+  it("preserves a draft while MCP is offline and sends it through Traditional RAG after switching", async () => {
+    localStorage.setItem("repository-rag-mode", "agent");
+    vi.spyOn(ApiClient.prototype, "repositories").mockResolvedValue([{ id: "repo-1", name: "widgets", status: "ready" }]);
+    vi.spyOn(ApiClient.prototype, "conversation").mockResolvedValue({ title: "widgets", messages: [] });
+    vi.spyOn(ApiClient.prototype, "agentAvailability").mockResolvedValue({ available: false, reason: "mcp_unavailable" });
+    const stream = vi.spyOn(ApiClient.prototype, "askStream").mockImplementation(
+      async (_id, question, emit, _signal, mode) => {
+        expect(question).toBe("Explain the widgets");
+        expect(mode).toBe("traditional");
+        emit({ type: "complete", text: "Traditional answer", citations: [] });
+      }
+    );
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "widgets · ready" }));
+    expect(await screen.findByText(/MCP is unavailable/)).toBeVisible();
+    const composer = screen.getByRole("textbox", { name: "Ask about this repository" });
+    await userEvent.type(composer, "Explain the widgets");
+    expect(composer).toHaveValue("Explain the widgets");
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    fireEvent.submit(composer.closest("form")!);
+    expect(stream).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Traditional RAG" }));
+    expect(composer).toHaveValue("Explain the widgets");
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByText("Traditional answer")).toBeVisible();
+  });
+
+  it("rechecks after a restart, distinguishes denial, and clears stale availability on repository change", async () => {
+    localStorage.setItem("repository-rag-mode", "agent");
+    vi.spyOn(ApiClient.prototype, "repositories").mockResolvedValue([
+      { id: "repo-1", name: "widgets", status: "ready" },
+      { id: "repo-2", name: "other", status: "ready" },
+    ]);
+    vi.spyOn(ApiClient.prototype, "conversation").mockResolvedValue({ title: "repo", messages: [] });
+    let finishCheck: ((status: { available: boolean; reason: string }) => void) | undefined;
+    const availability = vi.spyOn(ApiClient.prototype, "agentAvailability")
+      .mockReturnValueOnce(new Promise(resolve => { finishCheck = resolve; }))
+      .mockResolvedValueOnce({ available: true, reason: null })
+      .mockResolvedValue({ available: false, reason: "repository_not_allowlisted" });
+    render(<App />);
+    await userEvent.click(await screen.findByRole("button", { name: "widgets · ready" }));
+    expect(await screen.findByText("Checking agent availability…")).toBeVisible();
+    const composer = screen.getByRole("textbox", { name: "Ask about this repository" });
+    await userEvent.type(composer, "Draft after restart");
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Retry Connection" })).not.toBeInTheDocument();
+    finishCheck?.({ available: false, reason: "mcp_unavailable" });
+    expect(await screen.findByText(/MCP is unavailable/)).toBeVisible();
+    await userEvent.click(screen.getByRole("button", { name: "Retry Connection" }));
+    expect(await screen.findByText("Agent available")).toBeVisible();
+    expect(composer).toHaveValue("Draft after restart");
+    expect(screen.getByRole("button", { name: "Send" })).toBeEnabled();
+    await userEvent.click(await screen.findByRole("button", { name: "other · ready" }));
+    expect(await screen.findByText("Repository is outside the MCP allowlist.")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Retry Connection" })).not.toBeInTheDocument();
+    expect(availability).toHaveBeenLastCalledWith("repo-2", expect.any(AbortSignal));
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    expect(composer).toBeEnabled();
   });
 });

@@ -4,10 +4,17 @@ import { oneDark } from "react-syntax-highlighter/dist/esm/styles/prism";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-import type { Citation, Message } from "../../types/api";
+import type { Citation, ExecutionEvent, Message } from "../../types/api";
 import { CitationLabel, CitationList, citationAccessibleName } from "./CitationList";
 
-export type StreamingState = { stage: "retrieving" | "generating"; waiting: boolean };
+import { ExecutionDetails, LiveExecution } from "./ExecutionDetails";
+
+export type StreamingState = {
+  stage: "retrieving" | "generating";
+  waiting: boolean;
+  agentEvents?: ExecutionEvent[];
+  startedAt?: number;
+};
 
 const sourceMarker = /\[([^\[\]\r\n]+):(\d+)-(\d+)\]/g;
 
@@ -145,7 +152,10 @@ export function MessageList({
                  message.citations.length > 0 && (
                   <CitationList citations={message.citations} />
                 )}
-                {active && (
+                {message.execution && <ExecutionDetails execution={message.execution} />}
+                {active && streaming.agentEvents && streaming.startedAt !== undefined &&
+                  <LiveExecution events={streaming.agentEvents} startedAt={streaming.startedAt} />}
+                {active && !streaming.agentEvents && (
                   <span className={`stream-status${streaming?.waiting ? "" : " is-idle"}`} role="status">
                     <span className="stream-dots" aria-hidden="true"><i /><i /><i /></span>
                     {status}

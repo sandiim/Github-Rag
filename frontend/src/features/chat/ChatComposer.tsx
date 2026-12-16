@@ -1,18 +1,36 @@
-import { useState, useRef, useEffect } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
-export function ChatComposer({ disabled, onSend }: {
+function fitTextarea(textarea: HTMLTextAreaElement) {
+  textarea.style.height = "auto";
+  textarea.style.height = `${textarea.scrollHeight}px`;
+}
+
+export function ChatComposer({ disabled, submitBlocked = false, onSend }: {
   disabled: boolean;
+  submitBlocked?: boolean;
   onSend: (question: string) => Promise<void>;
 }) {
   const [question, setQuestion] = useState("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (textareaRef.current) {
-      textareaRef.current.style.height = "auto";
-      textareaRef.current.style.height = `${textareaRef.current.scrollHeight}px`;
+      fitTextarea(textareaRef.current);
     }
   }, [question]);
+
+  useLayoutEffect(() => {
+    const textarea = textareaRef.current;
+    if (!textarea || typeof ResizeObserver === "undefined") return;
+    let width = textarea.offsetWidth;
+    const observer = new ResizeObserver(() => {
+      if (textarea.offsetWidth === width) return;
+      width = textarea.offsetWidth;
+      fitTextarea(textarea);
+    });
+    observer.observe(textarea);
+    return () => observer.disconnect();
+  }, []);
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
     if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
@@ -26,7 +44,7 @@ export function ChatComposer({ disabled, onSend }: {
     <div className="composer">
       <form onSubmit={async event => {
         event.preventDefault();
-        if (!question.trim()) return;
+        if (disabled || submitBlocked || !question.trim()) return;
         const currentQuestion = question;
         setQuestion("");
         try {
@@ -50,7 +68,7 @@ export function ChatComposer({ disabled, onSend }: {
           <button
             className="send-button"
             aria-label="Send"
-            disabled={disabled || !question.trim()}
+            disabled={disabled || submitBlocked || !question.trim()}
             type="submit"
           >
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">

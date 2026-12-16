@@ -17,7 +17,7 @@ def main() -> None:
     runner = IngestionRunner(
         sessions,
         GitHubClient(settings.github_token),
-        EmbeddingClient(settings.ollama_base_url, settings.embedding_model),
+        EmbeddingClient(settings.ollama_base_url, settings.effective_embedding_model),
         JobStore(sessions),
     )
     logging.basicConfig(level=logging.INFO)

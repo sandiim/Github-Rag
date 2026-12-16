@@ -1,7 +1,9 @@
-import type { Citation, Conversation, Repository, SourceFile } from "../types/api";
+import type {
+  AgentAvailability, Citation, Conversation, Execution, ExecutionEvent, ModelAvailability, Repository, RequestedMode, SourceFile,
+} from "../types/api";
 
 type ApiCitation = { path: string; start_line: number; end_line: number; url: string };
-type ApiMessage = { role: "user" | "assistant"; content: string; citations: ApiCitation[] };
+type ApiMessage = { role: "user" | "assistant"; content: string; citations: ApiCitation[]; execution?: Execution | null };
 
 function errorDetail(detail: unknown): string {
   if (typeof detail === "string") return detail;
@@ -18,7 +20,8 @@ const toCitation = (citation: ApiCitation): Citation => ({
 export type ChatStreamEvent =
   | { type: "status"; stage: "retrieving" | "generating" }
   | { type: "delta"; text: string }
-  | { type: "checkpoint" | "complete"; text: string; citations: Citation[] }
+  | { type: "checkpoint" | "complete"; text: string; citations: Citation[]; execution?: Execution }
+  | { type: "execution"; event: ExecutionEvent }
   | { type: "error"; message: string };
 
 function parseChatEvent(line: string): ChatStreamEvent {
@@ -42,7 +45,16 @@ function parseChatEvent(line: string): ChatStreamEvent {
       }
       return toCitation(citation as ApiCitation);
     });
-    return { type: event.type, text: event.text, citations };
+    return {
+      type: event.type, text: event.text, citations,
+      ...(event.type === "complete" && event.execution ? { execution: event.execution as Execution } : {}),
+    };
+  }
+  if (event.type === "execution" && event.event && typeof event.event === "object" &&
+      "event" in event.event && typeof event.event.event === "string" &&
+      "elapsed_ms" in event.event && typeof event.event.elapsed_ms === "number" &&
+      "request_id" in event.event && typeof event.event.request_id === "string") {
+    return { type: "execution", event: event.event as ExecutionEvent };
   }
   if (event.type === "error" && typeof event.message === "string") {
     return { type: "error", message: event.message };
@@ -83,11 +95,20 @@ export class ApiClient {
     return { text: response.text, citations: response.citations.map(toCitation) };
   }
 
+  agentAvailability(repositoryId: string, signal: AbortSignal): Promise<AgentAvailability> {
+    return this.request("/repositories/" + encodeURIComponent(repositoryId) + "/agent/availability", { signal });
+  }
+
+  modelAvailability(signal: AbortSignal): Promise<ModelAvailability> {
+    return this.request("/repositories/model-availability", { signal });
+  }
+
   async askStream(
     repositoryId: string, question: string, onEvent: (event: ChatStreamEvent) => void,
-    signal?: AbortSignal
+    signal?: AbortSignal, mode: RequestedMode = "traditional"
   ): Promise<void> {
-    const response = await fetch(`${this.baseUrl}/repositories/${repositoryId}/chat/stream`, {
+    const path = mode === "agent" ? "agent" : "chat";
+    const response = await fetch(this.baseUrl + "/repositories/" + encodeURIComponent(repositoryId) + "/" + path + "/stream", {
       method: "POST", body: JSON.stringify({ question }),
       headers: { "Content-Type": "application/json" }, signal
     });

@@ -4,10 +4,10 @@ import json
 import uuid
 
 from sqlalchemy import create_engine, select
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.persistence.models import Base, Message, Repository
+from app.persistence.models import Base, Message, Repository, SourceFile
 from app.rag.completion import AnswerCheckpoint, AnswerComplete, AnswerDelta
 from app.rag.retrieval import RetrievedChunk
 from app.services.chat_stream import StreamingChatService
@@ -118,3 +118,30 @@ def test_closed_stream_closes_the_model_response() -> None:
     stream.close()
 
     assert closed is True
+
+
+def test_dependency_stream_uses_manifest_and_persists_matching_complete_event() -> None:
+    factory, repository_id = setup_repository()
+    with factory() as session:
+        repository = session.get(Repository, repository_id)
+        session.add(SourceFile(
+            repository_id=repository_id, index_version=repository.active_index_version,
+            commit_sha="abc123", path="pyproject.toml",
+            content="[project]\ndependencies = []",
+        ))
+        session.commit()
+
+    class NoStreamCall:
+        def stream_answer(self, question, context):
+            raise AssertionError("Dependency stream must use indexed manifest")
+
+    service = StreamingChatService(factory, lambda session: StubRetriever(), NoStreamCall())
+    events = [json.loads(line) for line in service.stream(
+        repository_id, "What runtime dependencies are declared?",
+    )]
+    assert [event["type"] for event in events] == ["status", "status", "complete"]
+    assert "explicitly empty" in events[-1]["text"]
+    assert events[-1]["citations"][0]["path"] == "pyproject.toml"
+    with factory() as session:
+        saved = session.scalar(select(Message).where(Message.role == "assistant"))
+        assert saved.content == events[-1]["text"]

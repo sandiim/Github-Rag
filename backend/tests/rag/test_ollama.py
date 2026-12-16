@@ -2,7 +2,28 @@ import json
 
 import httpx
 
-from app.rag.ollama import EmbeddingClient
+from app.core.settings import Settings
+from app.rag.ollama import EmbeddingClient, model_availability
+
+
+def test_model_availability_reports_missing_agent_independently(monkeypatch):
+    settings = Settings.model_construct(
+        openai_base_url="http://test-ollama/v1",
+        ollama_chat_model="llama", ollama_agent_model="qwen:8k",
+    )
+
+    def tags(url, *, timeout):
+        assert url == "http://test-ollama/api/tags"
+        assert timeout == 3
+        return httpx.Response(
+            200, request=httpx.Request("GET", url), json={"models": [{"name": "llama:latest"}]},
+        )
+
+    monkeypatch.setattr(httpx, "get", tags)
+    assert model_availability(settings) == {
+        "traditional": {"model": "llama", "available": True, "reason": None},
+        "agent": {"model": "qwen:8k", "available": False, "reason": "model_missing"},
+    }
 
 
 def test_embedding_client_returns_ollama_embeddings() -> None:

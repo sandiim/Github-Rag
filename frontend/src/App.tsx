@@ -8,7 +8,7 @@ import type { StreamingState } from "./features/chat/MessageList";
 import { AddRepositoryDialog } from "./features/repositories/AddRepositoryDialog";
 import { RepositorySidebar } from "./features/repositories/RepositorySidebar";
 import { WelcomeScreen } from "./features/welcome/WelcomeScreen";
-import type { Message, Repository, Citation } from "./types/api";
+import type { AgentAvailability, Message, ModelAvailability, Repository, Citation, RequestedMode } from "./types/api";
 
 const api = new ApiClient();
 
@@ -38,6 +38,14 @@ export default function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [error, setError] = useState("");
+  const [mode, setMode] = useState<RequestedMode>(() => {
+    try { return localStorage.getItem("repository-rag-mode") === "agent" ? "agent" : "traditional"; }
+    catch { return "traditional"; }
+  });
+  const [availability, setAvailability] = useState<(AgentAvailability & { repositoryId: string }) | null>(null);
+  const [availabilityCheck, setAvailabilityCheck] = useState(0);
+  const [models, setModels] = useState<ModelAvailability | null>(null);
+  const [modelCheckFailed, setModelCheckFailed] = useState(false);
   const [streaming, setStreaming] = useState<StreamingState | null>(null);
   const [conversationLoading, setConversationLoading] = useState(false);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -57,6 +65,36 @@ export default function App() {
   const currentRepository = useRef<string | null>(null);
   const waitTimer = useRef<number | null>(null);
   const selected = repositories.find(repository => repository.id === selectedId) ?? null;
+  const selectedStatus = selected?.status;
+  const agentAvailability = availability?.repositoryId === selectedId ? availability : null;
+
+  useEffect(() => {
+    if (!selectedId) return;
+    const controller = new AbortController();
+    setModelCheckFailed(false);
+    void api.modelAvailability(controller.signal).then(result => {
+      if (!controller.signal.aborted) setModels(result);
+    }).catch(() => {
+      if (!controller.signal.aborted) {
+        setModels(null);
+        setModelCheckFailed(true);
+      }
+    });
+    return () => controller.abort();
+  }, [selectedId, mode, availabilityCheck]);
+
+  useEffect(() => {
+    if (!selectedId || mode !== "agent" || selectedStatus !== "ready") return;
+    const controller = new AbortController();
+    setAvailability(null);
+    const update = (result: AgentAvailability) => {
+      if (!controller.signal.aborted) setAvailability({ ...result, repositoryId: selectedId });
+    };
+    void api.agentAvailability(selectedId, controller.signal).then(update)
+      .catch(() => update({ available: false, reason: "availability_request_failed" }));
+    return () => controller.abort();
+  }, [selectedId, selectedStatus, mode, availabilityCheck]);
+
   const sidebarMax = Math.max(220, Math.min(
     480, viewportWidth * 0.4,
     viewportWidth - (selectedCitation && viewportWidth > 1200 ? sourceWidth : 0) - 360
@@ -226,6 +264,21 @@ export default function App() {
           repository={selected} 
           messages={messages} 
           streaming={streaming}
+          mode={mode}
+          availability={agentAvailability}
+          models={models}
+          modelCheckFailed={modelCheckFailed}
+          onModeChange={value => {
+            if (activeStream.current && value !== "traditional") return;
+            setAvailability(null);
+            setMode(value);
+            try { localStorage.setItem("repository-rag-mode", value); } catch { /* Storage is optional. */ }
+          }}
+          onCheckAvailability={() => {
+            setAvailability(null);
+            setAvailabilityCheck(current => current + 1);
+          }}
+          onStop={() => activeStream.current?.abort()}
           conversationLoading={conversationLoading} 
           onClear={() => setMessages([])}
           onRebuild={async () => {
@@ -234,19 +287,28 @@ export default function App() {
           onCitationClick={setSelectedCitation}
           onSend={async question => {
           if (!selected) return;
-          if (activeStream.current) return;
+          if (activeStream.current || models?.[mode]?.available === false ||
+              (mode === "agent" && !agentAvailability?.available)) {
+            throw new Error("Submission is temporarily unavailable");
+          }
           const repositoryId = selected.id;
           const controller = new AbortController();
           activeStream.current = controller;
           setError("");
           setMessages(current => [...current, { role: "user", content: question, citations: [] }]);
           setMessages(current => [...current, { role: "assistant", content: "", citations: [] }]);
-          setStreaming({ stage: "retrieving", waiting: true });
+          setStreaming({
+            stage: "retrieving", waiting: true,
+            ...(mode === "agent" ? { agentEvents: [], startedAt: performance.now() } : {}),
+          });
           try {
             await api.askStream(repositoryId, question, event => {
               if (activeStream.current !== controller) return;
               if (event.type === "status") {
                 setStreaming({ stage: event.stage, waiting: true });
+              } else if (event.type === "execution") {
+                setStreaming(current => current?.agentEvents
+                  ? { ...current, agentEvents: [...current.agentEvents, event.event] } : current);
               } else if (event.type === "delta") {
                 setMessages(current => current.map((message, index) => index === current.length - 1
                   ? { ...message, content: message.content + event.text } : message));
@@ -257,7 +319,7 @@ export default function App() {
                 }, 650);
               } else if (event.type === "checkpoint" || event.type === "complete") {
                 setMessages(current => current.map((message, index) => index === current.length - 1
-                  ? { ...message, content: event.text, citations: event.citations } : message));
+                  ? { ...message, content: event.text, citations: event.citations, execution: event.execution } : message));
                 if (waitTimer.current !== null) window.clearTimeout(waitTimer.current);
                 if (event.type === "complete") {
                   setStreaming(null);
@@ -265,21 +327,31 @@ export default function App() {
                 } else {
                   setStreaming({ stage: "generating", waiting: true });
                 }
+                if (event.type === "complete" && mode === "agent" &&
+                    ["mcp_timeout", "mcp_connection_error"].includes(event.execution?.fallback_reason ?? "")) {
+                  setAvailabilityCheck(current => current + 1);
+                }
               } else if (event.type === "error") {
                 throw new Error(event.message);
               }
-            }, controller.signal);
+            }, controller.signal, mode);
           } catch (failure) {
             if (activeStream.current !== controller) return;
-            activeStream.current = null;
             if (waitTimer.current !== null) window.clearTimeout(waitTimer.current);
-            setStreaming(null);
-            setError((failure as Error).message);
+            if (!controller.signal.aborted) {
+              setError((failure as Error).message);
+              if (mode === "agent") setAvailabilityCheck(current => current + 1);
+            }
             try {
               const saved = await api.conversation(repositoryId);
-              if (currentRepository.current === repositoryId) setMessages(saved.messages);
+              if (activeStream.current === controller) setMessages(saved.messages);
             } catch {
-              if (currentRepository.current === repositoryId) setMessages(current => current.slice(0, -2));
+              if (activeStream.current === controller) setMessages(current => current.slice(0, -2));
+            } finally {
+              if (activeStream.current === controller) {
+                activeStream.current = null;
+                setStreaming(null);
+              }
             }
             throw failure;
           }

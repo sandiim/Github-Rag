@@ -1,5 +1,7 @@
 """Public API request and response schemas."""
 
+from typing import Literal
+
 from pydantic import BaseModel, HttpUrl
 
 
@@ -40,6 +42,7 @@ class MessageResponse(BaseModel):
     role: str
     content: str
     citations: list[CitationResponse]
+    execution: dict | None = None
 
 
 class ConversationResponse(BaseModel):
@@ -54,3 +57,18 @@ class ChatRequest(BaseModel):
 class ChatResponse(BaseModel):
     text: str
     citations: list[CitationResponse]
+
+
+class AgentChatResponse(ChatResponse):
+    mode: Literal["agent", "rag_fallback"]
+
+
+class ModelStatus(BaseModel):
+    model: str
+    available: bool
+    reason: Literal["ollama_unreachable", "model_missing"] | None
+
+
+class ModelAvailabilityResponse(BaseModel):
+    traditional: ModelStatus
+    agent: ModelStatus

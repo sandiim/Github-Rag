@@ -4,14 +4,21 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.github.client import parse_repository_url
-from app.persistence.models import Citation, Conversation, IngestionJob, Message, Repository, SourceFile
+from app.persistence.models import (
+    Citation,
+    Conversation,
+    IngestionJob,
+    Message,
+    Repository,
+    SourceFile,
+)
 
 
 @dataclass(frozen=True)
@@ -52,6 +59,7 @@ class MessageSummary:
     role: str
     content: str
     citations: list[CitationSummary]
+    execution: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -81,7 +89,7 @@ class RepositoryService:
             self._session.flush()
             self._session.add(IngestionJob(
                 repository_id=repository.id, kind="import", state="queued",
-                created_at=datetime.now(timezone.utc),
+                created_at=datetime.now(UTC),
             ))
             self._session.commit()
         except IntegrityError:
@@ -98,14 +106,20 @@ class RepositoryService:
     def get(self, repository_id: str) -> RepositorySummary:
         return self._summary(self._repository(repository_id))
 
-    def source(self, repository_id: str, commit_sha: str, path: str) -> SourceSummary:
+    def source(
+        self, repository_id: str, commit_sha: str, path: str,
+        index_version: uuid.UUID | None = None,
+    ) -> SourceSummary:
         repository = self._repository(repository_id)
+        filters = [
+            SourceFile.repository_id == repository.id,
+            SourceFile.commit_sha == commit_sha,
+            SourceFile.path == path,
+        ]
+        if index_version is not None:
+            filters.append(SourceFile.index_version == index_version)
         source = self._session.scalar(
-            select(SourceFile).where(
-                SourceFile.repository_id == repository.id,
-                SourceFile.commit_sha == commit_sha,
-                SourceFile.path == path,
-            ).limit(1)
+            select(SourceFile).where(*filters).limit(1)
         )
         if source is None:
             raise LookupError("Source file was not found")
@@ -127,7 +141,7 @@ class RepositoryService:
             return self._summary(repository)
         self._session.add(IngestionJob(
             repository_id=repository.id, kind="rebuild", state="queued",
-            created_at=datetime.now(timezone.utc),
+            created_at=datetime.now(UTC),
         ))
         try:
             self._session.commit()
@@ -152,6 +166,7 @@ class RepositoryService:
                 MessageSummary(
                     role=message.role,
                     content=message.content,
+                    execution=message.execution,
                     citations=[
                         CitationSummary(
                             path=citation.path,

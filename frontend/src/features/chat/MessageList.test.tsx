@@ -97,3 +97,30 @@ describe("MessageList", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 });
+
+it("renders verified structural links without creating line citations", () => {
+  const onCitationClick = vi.fn();
+  render(<MessageList
+    messages={[{
+      role: "assistant",
+      content: "Indexed contents:\n\n- [README.md](https://github.com/pallets/markupsafe/blob/abc/README.md)\n- [src](https://github.com/pallets/markupsafe/tree/abc/src)/",
+      citations: [],
+      execution: {
+        actual_mode: "agent", requested_mode: "agent", request_id: "structure", repository_id: "repo",
+        commit_sha: "abc", model: "legacy-model", fallback_reason: null, tool_budget: 4, citation_count: 0,
+        citation_validation: "not_required", first_event_ms: 0, precommit_ms: 1,
+        events: [{ event: "agent_structure_grounded", request_id: "structure", elapsed_ms: 1, structure_count: 1 }],
+      },
+    }]}
+    onScrollToBottom={() => {}}
+    onCitationClick={onCitationClick}
+  />);
+  expect(screen.getByRole("link", { name: "README.md" })).toHaveAttribute("href",
+    "https://github.com/pallets/markupsafe/blob/abc/README.md");
+  expect(screen.getByRole("link", { name: "src" })).toHaveAttribute("href",
+    "https://github.com/pallets/markupsafe/tree/abc/src");
+  expect(screen.getByText("No source citations required")).toBeInTheDocument();
+  expect(screen.getByText("Configured model")).toBeInTheDocument();
+  expect(screen.getByText("legacy-model")).toBeInTheDocument();
+  expect(onCitationClick).not.toHaveBeenCalled();
+});
