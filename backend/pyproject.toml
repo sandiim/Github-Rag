@@ -16,6 +16,9 @@ dependencies = [
     "uvicorn[standard]",
 ]
 
+[project.optional-dependencies]
+eval = ["mlflow"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

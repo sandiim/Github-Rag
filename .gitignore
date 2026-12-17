@@ -13,4 +13,5 @@ playwright-report/
 test-results/
 .superpowers/
 postgres_data/
+mlruns/
 .github/
