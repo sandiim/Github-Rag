@@ -6,7 +6,9 @@ from eval.metrics import (
     Span,
     bootstrap_ci,
     context_precision,
+    first_hit_rank,
     gold_overlap,
+    holm_bonferroni,
     paired_bootstrap_pvalue,
     hit_at_k,
     mean,
@@ -103,6 +105,22 @@ def test_mean_rejects_empty():
     assert mean([0.0, 1.0]) == 0.5
     with pytest.raises(ValueError):
         mean([])
+
+
+def test_first_hit_rank_is_one_based_or_none():
+    ranked = [Span("x.py", 1, 5), Span("a.py", 10, 19)]
+    assert first_hit_rank(ranked, [GOLD_A]) == 2
+    assert first_hit_rank(ranked[:1], [GOLD_A]) is None
+
+
+def test_holm_matches_hand_computed_example():
+    # Sorted: 0.005*4=0.02, 0.01*3=0.03, 0.03*2=0.06, 0.04*1=0.04 -> running max 0.06 at the end.
+    adjusted = holm_bonferroni([0.01, 0.04, 0.03, 0.005])
+    assert adjusted == [pytest.approx(0.03), pytest.approx(0.06), pytest.approx(0.06), pytest.approx(0.02)]
+
+
+def test_holm_caps_at_one():
+    assert holm_bonferroni([0.9, 0.8]) == [1.0, 1.0]
 
 
 def test_bootstrap_ci_constant_values_collapse():
