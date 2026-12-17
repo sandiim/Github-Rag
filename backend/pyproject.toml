@@ -17,7 +17,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-eval = ["mlflow"]
+eval = ["mlflow", "ragas==0.4.4"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

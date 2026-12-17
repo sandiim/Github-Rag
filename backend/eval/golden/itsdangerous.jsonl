@@ -38,3 +38,13 @@
 {"id": "PP08", "type": "paraphrase", "question": "Is the decoded data from a token read back as text or as raw bytes, depending on the chosen format?", "gold": [{"path": "src/itsdangerous/serializer.py", "start_line": 259, "end_line": 263}]}
 {"id": "OS05", "type": "out-of-scope", "question": "What rate limit should I apply to failed login attempts?", "gold": []}
 {"id": "OS06", "type": "out-of-scope", "question": "How do I rotate the database passwords used by the application?", "gold": []}
+{"id": "OS07", "type": "out-of-scope", "subtype": "easy", "question": "How do I resize an image with Pillow?", "gold": []}
+{"id": "OS08", "type": "out-of-scope", "subtype": "easy", "question": "What is the boiling point of water at sea level?", "gold": []}
+{"id": "OS09", "type": "out-of-scope", "subtype": "easy", "question": "How do I write a SQL join between two tables?", "gold": []}
+{"id": "OS10", "type": "out-of-scope", "subtype": "easy", "question": "How do I install Node.js on Ubuntu?", "gold": []}
+{"id": "OS11", "type": "out-of-scope", "subtype": "easy", "question": "Which Python version introduced pattern matching?", "gold": []}
+{"id": "OS12", "type": "out-of-scope", "subtype": "near", "question": "How do I encrypt a cookie so the user can't read it?", "gold": []}
+{"id": "OS13", "type": "out-of-scope", "subtype": "near", "question": "How do I hash a user's password with bcrypt before storing it?", "gold": []}
+{"id": "OS14", "type": "out-of-scope", "subtype": "near", "question": "How do I generate a CSRF token for a web form?", "gold": []}
+{"id": "OS15", "type": "out-of-scope", "subtype": "near", "question": "How do I verify a Stripe webhook signature header?", "gold": []}
+{"id": "OS16", "type": "out-of-scope", "subtype": "near", "question": "How do I set a session cookie that expires when the browser closes?", "gold": []}
