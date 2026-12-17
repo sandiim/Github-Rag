@@ -1,5 +1,6 @@
-FROM qwen3.8:27b
 
+FROM qwen3:4b
 PARAMETER num_ctx 8192
 PARAMETER temperature 0
 PARAMETER seed 42
+

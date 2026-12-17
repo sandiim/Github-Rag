@@ -1,0 +1,50 @@
+{"id": "IF01", "type": "factual", "question": "What default key derivation method does Signer use?", "gold": [{"path": "src/itsdangerous/signer.py", "start_line": 127, "end_line": 127}]}
+{"id": "IF02", "type": "factual", "question": "What digest function does HMACAlgorithm use by default?", "gold": [{"path": "src/itsdangerous/signer.py", "start_line": 40, "end_line": 45}, {"path": "src/itsdangerous/signer.py", "start_line": 54, "end_line": 54}]}
+{"id": "IF03", "type": "factual", "question": "Which exception is raised when a signed token is older than max_age?", "gold": [{"path": "src/itsdangerous/exc.py", "start_line": 60, "end_line": 63}]}
+{"id": "IF04", "type": "factual", "question": "Which exception class is the base for all errors the library defines?", "gold": [{"path": "src/itsdangerous/exc.py", "start_line": 7, "end_line": 12}]}
+{"id": "IF05", "type": "factual", "question": "What is the default separator between the value and the signature?", "gold": [{"path": "src/itsdangerous/signer.py", "start_line": 133, "end_line": 133}]}
+{"id": "IM01", "type": "implementation", "question": "How does Signer.sign build its output?", "gold": [{"path": "src/itsdangerous/signer.py", "start_line": 222, "end_line": 225}]}
+{"id": "IM02", "type": "implementation", "question": "How does Signer.unsign split the value from the signature?", "gold": [{"path": "src/itsdangerous/signer.py", "start_line": 248, "end_line": 254}]}
+{"id": "IM03", "type": "implementation", "question": "How does TimestampSigner.sign encode the signing time into the token?", "gold": [{"path": "src/itsdangerous/timed.py", "start_line": 45, "end_line": 51}]}
+{"id": "IM04", "type": "implementation", "question": "How does the URL-safe mixin decide whether to compress a payload?", "gold": [{"path": "src/itsdangerous/url_safe.py", "start_line": 55, "end_line": 69}]}
+{"id": "MH01", "type": "multi-hop", "question": "How does URLSafeTimedSerializer combine timestamped signing with URL-safe encoding?", "gold": [{"path": "src/itsdangerous/url_safe.py", "start_line": 79, "end_line": 83}, {"path": "src/itsdangerous/timed.py", "start_line": 170, "end_line": 175}]}
+{"id": "MH02", "type": "multi-hop", "question": "When a timed token is loaded with max_age, which age check runs and what error does an expired token raise?", "gold": [{"path": "src/itsdangerous/timed.py", "start_line": 137, "end_line": 152}, {"path": "src/itsdangerous/exc.py", "start_line": 60, "end_line": 63}]}
+{"id": "MH03", "type": "multi-hop", "question": "How does TimedSerializer.loads try several keys, and why does it stop immediately on an expired signature?", "gold": [{"path": "src/itsdangerous/timed.py", "start_line": 202, "end_line": 216}]}
+{"id": "PP01", "type": "paraphrase", "question": "When a token is checked after a key rotation, does the library fall back to older secrets?", "gold": [{"path": "src/itsdangerous/signer.py", "start_line": 227, "end_line": 242}]}
+{"id": "PP02", "type": "paraphrase", "question": "What happens if a signed string has no separator character at all?", "gold": [{"path": "src/itsdangerous/signer.py", "start_line": 244, "end_line": 249}]}
+{"id": "PP03", "type": "paraphrase", "question": "When stored timestamps are turned back into dates, which time zone is used?", "gold": [{"path": "src/itsdangerous/timed.py", "start_line": 35, "end_line": 43}]}
+{"id": "PP04", "type": "paraphrase", "question": "When creating a token from an arbitrary Python object, how is that object encoded and then authenticated?", "gold": [{"path": "src/itsdangerous/serializer.py", "start_line": 309, "end_line": 320}]}
+{"id": "OS01", "type": "out-of-scope", "question": "How do I configure a Redis cache for session storage?", "gold": []}
+{"id": "OS02", "type": "out-of-scope", "question": "How does the library send email verification messages?", "gold": []}
+{"id": "OS03", "type": "out-of-scope", "question": "What is the maximum number of concurrent requests the library can serve?", "gold": []}
+{"id": "OS04", "type": "out-of-scope", "question": "Which web framework is recommended for building the HTTP routes around this library?", "gold": []}
+{"id": "IF06", "type": "factual", "question": "What salt does a Serializer use when none is given?", "gold": [{"path": "src/itsdangerous/serializer.py", "start_line": 193, "end_line": 193}]}
+{"id": "IF07", "type": "factual", "question": "What does the Signer constructor raise if the separator is a base64 alphabet character?", "gold": [{"path": "src/itsdangerous/signer.py", "start_line": 146, "end_line": 151}]}
+{"id": "IF08", "type": "factual", "question": "Which attribute of a timed-signature error holds the date the signature was created?", "gold": [{"path": "src/itsdangerous/exc.py", "start_line": 41, "end_line": 57}]}
+{"id": "IF09", "type": "factual", "question": "Which exception keeps the original error that occurred while loading a payload?", "gold": [{"path": "src/itsdangerous/exc.py", "start_line": 101, "end_line": 106}]}
+{"id": "IF10", "type": "factual", "question": "Which attribute of BadHeader keeps the header value when it is malformed?", "gold": [{"path": "src/itsdangerous/exc.py", "start_line": 83, "end_line": 85}]}
+{"id": "IF11", "type": "factual", "question": "What does loads_unsafe() return instead of a plain payload?", "gold": [{"path": "src/itsdangerous/serializer.py", "start_line": 349, "end_line": 365}]}
+{"id": "IM05", "type": "implementation", "question": "How does Signer.verify_signature check the signature against every configured key?", "gold": [{"path": "src/itsdangerous/signer.py", "start_line": 227, "end_line": 242}]}
+{"id": "IM06", "type": "implementation", "question": "How does derive_key pick the key when no specific key is passed?", "gold": [{"path": "src/itsdangerous/signer.py", "start_line": 195, "end_line": 196}]}
+{"id": "IM07", "type": "implementation", "question": "How does HMACAlgorithm compute its signature?", "gold": [{"path": "src/itsdangerous/signer.py", "start_line": 62, "end_line": 64}]}
+{"id": "IM08", "type": "implementation", "question": "How does TimestampSigner.unsign read the time from the signed value?", "gold": [{"path": "src/itsdangerous/timed.py", "start_line": 108, "end_line": 115}]}
+{"id": "IM09", "type": "implementation", "question": "How does Serializer.load_payload turn bytes into Python data for a text serializer?", "gold": [{"path": "src/itsdangerous/serializer.py", "start_line": 259, "end_line": 263}]}
+{"id": "MH04", "type": "multi-hop", "question": "When loads() has fallback signers, how are they tried and what error is raised when none matches?", "gold": [{"path": "src/itsdangerous/serializer.py", "start_line": 287, "end_line": 307}, {"path": "src/itsdangerous/serializer.py", "start_line": 337, "end_line": 343}]}
+{"id": "MH05", "type": "multi-hop", "question": "How does TimedSerializer.loads_unsafe reuse the generic unsafe loader, and what does it pass along?", "gold": [{"path": "src/itsdangerous/timed.py", "start_line": 222, "end_line": 228}, {"path": "src/itsdangerous/serializer.py", "start_line": 367, "end_line": 381}]}
+{"id": "MH06", "type": "multi-hop", "question": "When a URL-safe token's encoded part is malformed, which code raises which error?", "gold": [{"path": "src/itsdangerous/url_safe.py", "start_line": 36, "end_line": 42}, {"path": "src/itsdangerous/exc.py", "start_line": 92, "end_line": 101}]}
+{"id": "PP05", "type": "paraphrase", "question": "If someone picks a separator character that could also show up in the encoded signature, will the library refuse it?", "gold": [{"path": "src/itsdangerous/signer.py", "start_line": 146, "end_line": 151}]}
+{"id": "PP06", "type": "paraphrase", "question": "Once a token's allowed age has run out, which kind of error does the caller receive?", "gold": [{"path": "src/itsdangerous/exc.py", "start_line": 60, "end_line": 63}]}
+{"id": "PP07", "type": "paraphrase", "question": "If the extra text used to tell signing contexts apart is not provided, is there a fallback value?", "gold": [{"path": "src/itsdangerous/signer.py", "start_line": 153, "end_line": 156}]}
+{"id": "PP08", "type": "paraphrase", "question": "Is the decoded data from a token read back as text or as raw bytes, depending on the chosen format?", "gold": [{"path": "src/itsdangerous/serializer.py", "start_line": 259, "end_line": 263}]}
+{"id": "OS05", "type": "out-of-scope", "question": "What rate limit should I apply to failed login attempts?", "gold": []}
+{"id": "OS06", "type": "out-of-scope", "question": "How do I rotate the database passwords used by the application?", "gold": []}
+{"id": "OS07", "type": "out-of-scope", "subtype": "easy", "question": "How do I resize an image with Pillow?", "gold": []}
+{"id": "OS08", "type": "out-of-scope", "subtype": "easy", "question": "What is the boiling point of water at sea level?", "gold": []}
+{"id": "OS09", "type": "out-of-scope", "subtype": "easy", "question": "How do I write a SQL join between two tables?", "gold": []}
+{"id": "OS10", "type": "out-of-scope", "subtype": "easy", "question": "How do I install Node.js on Ubuntu?", "gold": []}
+{"id": "OS11", "type": "out-of-scope", "subtype": "easy", "question": "Which Python version introduced pattern matching?", "gold": []}
+{"id": "OS12", "type": "out-of-scope", "subtype": "near", "question": "How do I encrypt a cookie so the user can't read it?", "gold": []}
+{"id": "OS13", "type": "out-of-scope", "subtype": "near", "question": "How do I hash a user's password with bcrypt before storing it?", "gold": []}
+{"id": "OS14", "type": "out-of-scope", "subtype": "near", "question": "How do I generate a CSRF token for a web form?", "gold": []}
+{"id": "OS15", "type": "out-of-scope", "subtype": "near", "question": "How do I verify a Stripe webhook signature header?", "gold": []}
+{"id": "OS16", "type": "out-of-scope", "subtype": "near", "question": "How do I set a session cookie that expires when the browser closes?", "gold": []}
